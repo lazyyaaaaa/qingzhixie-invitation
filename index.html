@@ -1768,23 +1768,49 @@ var DATA = {
   date: "2026年X月X日"
 };
 
-/* 链接参数：?to=姓名&title=学长&from=送信人 */
+/* 链接参数：?to=姓名&title=学长&from=送信人，也支持 ASCII 令牌 ?n=<base64url>&t=xj|xz */
 (function(){
   try {
+    function decodeVal(v){
+      v = v.replace(/\+/g, ' ');
+      try { return decodeURIComponent(v); } catch (e) {}
+      try {
+        var out = [], re = /%([0-9A-Fa-f]{2})/g, m, last = 0;
+        while ((m = re.exec(v))) {
+          out.push(v.slice(last, m.index));
+          out.push(String.fromCharCode(parseInt(m[1], 16)));
+          last = m.index + 3;
+        }
+        out.push(v.slice(last));
+        var bin = out.join(''), arr = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        return new TextDecoder('gbk').decode(arr);
+      } catch (e2) { return v; }
+    }
+    function b64url(str){
+      try {
+        var s = str.replace(/-/g, '+').replace(/_/g, '/');
+        while (s.length % 4) s += '=';
+        var bin = atob(s), arr = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        return new TextDecoder('utf-8').decode(arr);
+      } catch (e) { return ''; }
+    }
     var raw = (location.search || '').replace(/^\?/, '');
     var q = {};
     if (raw) {
       raw.split('&').forEach(function(kv){
         var i = kv.indexOf('=');
         if (i < 0) return;
-        var k = kv.slice(0, i), v = kv.slice(i + 1);
-        try { v = decodeURIComponent(v.replace(/\+/g, ' ')); } catch (e) {}
-        q[k] = v;
+        q[kv.slice(0, i)] = decodeVal(kv.slice(i + 1));
       });
     }
-    var to = (q.to || q.name || '').trim().slice(0, 20);
+    var to = (q.to || q.name || '').trim();
     var title = (q.title || q.type || '').trim();
     var from = (q.from || q.sender || '').trim().slice(0, 10);
+    if (q.n) to = b64url(q.n).trim();
+    if (q.t) title = (q.t === 'xj' ? '学姐' : q.t === 'xz' ? '学长' : b64url(q.t)).trim();
+    to = to.slice(0, 20);
     if (title !== '学长' && title !== '学姐') title = '';
     if (from){
       DATA.paragraphs = DATA.paragraphs.map(function(p){
